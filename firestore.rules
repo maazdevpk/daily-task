@@ -1,0 +1,128 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Helper: Validate Task Schema
+    function isValidTask(data) {
+      let requiredFields = ['userId', 'title', 'status'];
+      let hasRequired = data.keys().hasAll(requiredFields);
+      
+      return hasRequired &&
+             data.userId == request.auth.uid &&
+             (!('viewers' in data) || (data.viewers is list && request.auth.uid in data.viewers)) &&
+             data.title is string && data.title.size() <= 1000 &&
+             data.status in ['pending', 'completed', 'snoozed'] &&
+             (!('priority' in data) || data.priority in ['low', 'medium', 'high', 'Low', 'Medium', 'High']) &&
+             (!('category' in data) || data.category is string) &&
+             (!('recurrence' in data) || data.recurrence in ['daily', 'weekly', 'monthly', 'none']) &&
+             (!('createdAt' in data) || data.createdAt is string) &&
+             (!('groupId' in data) || data.groupId is string) &&
+             (!('isVoice' in data) || data.isVoice is bool) &&
+             (!('location' in data) || data.location == null || (
+               data.location.latitude is number &&
+               data.location.longitude is number &&
+               data.location.radius is number &&
+               data.location.name is string
+             ));
+    }
+
+    // Helper: Validate Habit Schema
+    function isValidHabit(data) {
+      let requiredFields = ['userId', 'name', 'type', 'streak'];
+      let hasRequired = data.keys().hasAll(requiredFields);
+      return hasRequired &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() <= 100 &&
+             data.type in ['namaz', 'water', 'exercise', 'custom'] &&
+             data.streak is number &&
+             (!('lastCompleted' in data) || data.lastCompleted is string) &&
+             (!('completedDays' in data) || data.completedDays is list) &&
+             (!('createdAt' in data) || data.createdAt is string);
+    }
+
+    // Helper: Validate Syllabus Schema
+    function isValidSyllabus(data) {
+      let requiredFields = ['userId', 'subject', 'topic'];
+      let hasRequired = data.keys().hasAll(requiredFields);
+      return hasRequired &&
+             data.userId == request.auth.uid &&
+             data.subject is string &&
+             data.topic is string;
+    }
+
+    // User Profile Rules
+    match /users/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isVerified() && request.auth.uid == userId;
+      allow update: if isVerified() && request.auth.uid == userId;
+    }
+
+    // Tasks Rules
+    match /tasks/{taskId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || ('viewers' in existing() && request.auth.uid in existing().viewers));
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || ('viewers' in resource.data.keys() && request.auth.uid in resource.data.viewers));
+
+      allow create: if isVerified() && isValidTask(incoming());
+      
+      allow update: if isVerified() && (
+        incoming().userId == existing().userId &&
+        isValidTask(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasAny(['status', 'title', 'description', 'priority', 'dueDate', 'category', 'location', 'viewers'])
+      );
+
+      allow delete: if isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // Syllabus Rules
+    match /syllabus/{id} {
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified() && isValidSyllabus(incoming());
+      allow update: if isVerified() && existing().userId == request.auth.uid && isValidSyllabus(incoming());
+      allow delete: if isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // Habits Rules
+    match /habits/{habitId} {
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified() && isValidHabit(incoming());
+      allow update: if isVerified() && existing().userId == request.auth.uid && isValidHabit(incoming());
+      allow delete: if isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // Groups Rules
+    match /groups/{groupId} {
+      allow get, list: if isSignedIn() && (('members' in resource.data.keys() && request.auth.uid in resource.data.members) || ('createdBy' in resource.data.keys() && resource.data.createdBy == request.auth.uid));
+      allow create: if isVerified() && incoming().createdBy == request.auth.uid && incoming().members is list;
+      allow update: if isVerified() && (('members' in existing() && request.auth.uid in existing().members) || ('createdBy' in existing() && existing().createdBy == request.auth.uid));
+      allow delete: if isVerified() && existing().createdBy == request.auth.uid;
+    }
+  }
+}

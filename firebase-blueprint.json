@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information and settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "city": { "type": "string", "description": "e.g., Gujranwala" },
+        "language": { "type": "string", "enum": ["en", "ur", "roman-urdu"] },
+        "points": { "type": "number", "default": 0 },
+        "whatsappNumber": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "badges": { "type": "array", "items": { "type": "string" } },
+        "isStudent": { "type": "boolean", "default": false },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "language"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A daily task or reminder",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "completed", "snoozed"] },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "isVoice": { "type": "boolean" },
+        "category": { "type": "string" },
+        "groupId": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "latitude": { "type": "number" },
+            "longitude": { "type": "number" },
+            "radius": { "type": "number", "description": "Geofence radius in meters" },
+            "name": { "type": "string" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "status"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "Daily habit to track",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["namaz", "water", "exercise", "custom"] },
+        "streak": { "type": "number" },
+        "lastCompleted": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "type"]
+    },
+    "Group": {
+      "title": "Family Group",
+      "description": "Shared group for tasks",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "members": { "type": "array", "items": { "type": "string" } },
+        "memberNames": { "type": "object", "additionalProperties": { "type": "string" } },
+        "whatsappNumbers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["name", "members"]
+    },
+    "Syllabus": {
+      "title": "Syllabus Item",
+      "description": "Student exam syllabus tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "examDate": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "marksReceived": { "type": "number" },
+        "totalMarks": { "type": "number" }
+      },
+      "required": ["userId", "subject", "topic"]
+    }
+  },
+  "firestore": {
+    "users": { "schema": "User", "description": "User profiles" },
+    "tasks": { "schema": "Task", "description": "User tasks" },
+    "habits": { "schema": "Habit", "description": "User habits" },
+    "groups": { "schema": "Group", "description": "Family groups" },
+    "syllabus": { "schema": "Syllabus", "description": "Student syllabus and results" }
+  }
+}

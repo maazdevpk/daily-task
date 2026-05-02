@@ -1,0 +1,6 @@
+{
+  "name": "Daily Tasks",
+  "description": "Smart Daily Task, Voice Reminder & Life Organizer. Features AI-powered Daily Planning, Prayer Times, and Family Group Task Sharing.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["Artificial Intelligence", "Task Management", "Location Services"]
+}
